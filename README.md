@@ -43,10 +43,13 @@ reference; that region is where the muddiness you're hearing lives."
 Step 5 is what keeps this from being a plausible-sounding heuristic. The
 validation pairs are limited in number and that limit is reported, not hidden.
 
-One correction came out of building step 3. Loudness matching is K-weighted, so
-energy piled into one band drags the whole normalization with it and every other
-band then reads as too quiet: a synthetic pair with a single +5 dB bell at 350 Hz
-came out as "muddy, and also lift six other bands." Differences are now reported
+One correction came out of building step 3. Loudness matching applies a single
+gain to the whole file, so energy added in one band raises the measured loudness
+and the gain that compensates for it lowers every other band: a synthetic pair
+with a single +5 dB bell at 350 Hz came out as "muddy, and also lift six other
+bands." Matching by plain broadband RMS instead of BS.1770 produces the same
+spurious bands, so K-weighting changes the size of the shift — and reverses its
+sign below roughly 100 Hz — but is not what causes it. Differences are now reported
 twice — raw against the loudness-matched reference, and relative to the median
 band difference. The median is reported separately as the overall level offset.
 It is not a *tilt*: in audio that word means a low-to-high slope, and what the
@@ -80,11 +83,50 @@ published instead.
 
 ## Results
 
-TBD
+Nothing on real material yet. What exists is a synthetic check of the
+normalization bias described above, in
+[`tests/test_normalization_bias.py`](tests/test_normalization_bias.py). It builds
+one pair of files differing by a single peaking bell, matches them twice — once
+by BS.1770 integrated loudness and once by plain broadband RMS — and compares the
+band differences.
+
+```
+$ python -m pytest tests/ -q -s
+
+band           BS.1770   plain RMS        boost at   BS.1770     RMS   difference
+----------------------------------        -----------------------------------
+sub             -1.45      -1.09           40 Hz      -0.283  -0.671      +0.389
+low             -0.00      +0.36          350 Hz      -0.811  -0.654      -0.157
+low-mid         +2.44      +2.80            1 kHz     -1.032  -0.647      -0.384
+mud             +3.92      +4.28            8 kHz     -1.485  -0.526      -0.959
+mid             +2.45      +2.81
+upper-mid       +0.03      +0.39          (+5 dB bell, Q=1, at each frequency:
+presence        -1.31      -0.96           the gain each measure asks for, and
+brilliance      -1.76      -1.41           how much of it K-weighting accounts
+air             -1.89      -1.53           for)
+
+bands over the 1.5 dB threshold: BS.1770 5, plain RMS 4
+```
+
+Three things follow.
+
+1. **The bias is not caused by K-weighting.** The spurious bands appear under
+   unweighted RMS matching too. The cause is that matching applies a single gain
+   to the whole file.
+2. **K-weighting scales the shift, and can reverse it.** Its contribution grows
+   with frequency and changes sign at 40 Hz, where the K-weighting high-pass
+   makes low-frequency energy count for less than it does unweighted.
+3. **The median correction is independent of the measure**, which is what it
+   should be if what it removes is a gain. It does not rescue everything: a wide
+   boost genuinely changes the relationship between distant bands, and those
+   still register after the correction. Only a constant offset is removed.
+
+This is a test of the arithmetic, not of the suggestions. Whether any of this
+corresponds to a useful mixing decision is step 5, and untouched.
 
 ## Limitations
 
-TBD — spectral proximity to a reference is not the same as a good mix;
+Spectral proximity to a reference is not the same as a good mix;
 instrumentation differences shift what the target should be; the validation set
 is small; agreement in direction is weaker evidence than agreement in magnitude.
 

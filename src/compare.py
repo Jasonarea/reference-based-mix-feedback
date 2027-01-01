@@ -144,12 +144,16 @@ def compare(mix_path, ref_path):
     # Positive means the mix carries more energy there than the reference does.
     diffs = {name: lv_mix[name] - lv_ref[name] for name, _, _ in BANDS}
 
-    # Loudness matching fixes the overall level, but it is K-weighted: energy
-    # piled into one band pulls the whole normalization with it, and every
-    # other band then reads as too quiet. A single 350 Hz boost would come out
-    # as "muddy, and also lift six other bands", which is not what an engineer
-    # would say. Subtracting the median isolates the shape of the imbalance
-    # from that shift, and the median itself is reported as the overall level offset.
+    # Loudness matching applies a single gain to the whole file, so energy added
+    # in one band raises the measured loudness and the compensating gain lowers
+    # every other band. A single 350 Hz boost would come out as "muddy, and also
+    # lift six other bands", which is not what an engineer would say. Subtracting
+    # the median isolates the shape of the imbalance from that shift, and the
+    # median itself is reported as the overall level offset.
+    # Verified against plain broadband RMS matching on a synthetic pair: the same
+    # spurious bands appear, so K-weighting changes the size of the shift (and
+    # reverses its sign below ~100 Hz) but is not what causes it. An earlier
+    # version of this comment blamed K-weighting for the effect itself.
     # Not a "tilt": in audio that word means a low-to-high slope, and what the median
     # removes is a constant offset across bands.
     offset = float(np.median(list(diffs.values())))
