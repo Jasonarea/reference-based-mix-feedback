@@ -149,7 +149,9 @@ def compare(mix_path, ref_path):
     # other band then reads as too quiet. A single 350 Hz boost would come out
     # as "muddy, and also lift six other bands", which is not what an engineer
     # would say. Subtracting the median isolates the shape of the imbalance
-    # from that shift, and the median itself is reported as the overall tilt.
+    # from that shift, and the median itself is reported as the overall level offset.
+    # Not a "tilt": in audio that word means a low-to-high slope, and what the median
+    # removes is a constant offset across bands.
     offset = float(np.median(list(diffs.values())))
     shape = {name: d - offset for name, d in diffs.items()}
 
@@ -172,13 +174,17 @@ def report(result):
     print(f"  reference   {lufs_ref:7.1f} LUFS")
     print(f"  both normalized to {TARGET_LUFS:.1f} LUFS before comparison")
 
-    tilt = ("darker" if offset > 0 else "brighter") if abs(offset) > 0.5 else "level"
-    print(f"\noverall tilt   {offset:+.1f} dB   "
-          f"(the mix reads {tilt} than the reference across the band set)")
-    print("suggestions below are relative to that tilt, not to zero")
+    if abs(offset) > 0.5:
+        where = "above" if offset > 0 else "below"
+        note = (f"across the band set the mix sits {where} the reference "
+                f"even after loudness matching")
+    else:
+        note = "the band set already matches the reference closely"
+    print(f"\noverall level offset   {offset:+.1f} dB   ({note})")
+    print("suggestions below are relative to that offset, not to zero")
 
     print("\nband balance — mix relative to reference")
-    print(f"  {'band':<14} {'':<11} {'raw':>7}  {'vs tilt':>8}")
+    print(f"  {'band':<14} {'':<11} {'raw':>7}  {'vs offset':>10}")
     for name, lo, hi in BANDS:
         d, s = diffs[name], shape[name]
         mark = ""
@@ -241,7 +247,7 @@ def plot(result):
     ax2.axhline(0, color="black", linewidth=0.8)
     for s in (THRESHOLD_DB, -THRESHOLD_DB):
         ax2.axhline(s, color="gray", linestyle=":", linewidth=0.8)
-    ax2.set_ylabel("Deviation from the mix's own tilt (dB)")
+    ax2.set_ylabel("Deviation from the overall level offset (dB)")
     ax2.set_title(f"Band difference — red = cut, blue = boost, "
                   f"gray = within {THRESHOLD_DB} dB")
     ax2.tick_params(axis="x", rotation=30)
